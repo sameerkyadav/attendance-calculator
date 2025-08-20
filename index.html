@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Attendance Calculator (Console Mode)</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; background:#0b0b0b; color:#eaeaea; display:flex; min-height:100vh; align-items:center; justify-content:center; }
+    .card { width: 680px; max-width: 92vw; background:#111; border:1px solid #222; border-radius:14px; padding:24px; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+    h1 { margin:0 0 12px; font-size:22px; }
+    .terminal { background:#0d0f0d; border:1px solid #1f1f1f; border-radius:10px; padding:16px; min-height:220px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    #q { color:#9ad67f; margin-bottom:8px; }
+    #log { line-height:1.6; }
+    .row { display:flex; gap:8px; margin-top:12px; }
+    input { flex:1; padding:10px 12px; border-radius:8px; border:1px solid #333; background:#141414; color:#eaeaea; }
+    button { padding:10px 16px; border-radius:8px; border:1px solid #2f2f2f; background:#1e1e1e; color:#fff; cursor:pointer; }
+    button:hover { background:#262626; }
+    .muted { color:#9aa0a6; }
+    .ok { color:#9ad67f; }
+    .warn { color:#ffcd70; }
+    .err { color:#ff8c8c; }
+    .actions { display:flex; gap:8px; margin-top:10px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Attendance Calculator (75% Rule – Console Style)</h1>
+    <div class="terminal">
+      <div id="q">Enter present days (classes attended so far):</div>
+      <div class="row">
+        <input id="ans" type="number" inputmode="numeric" placeholder="e.g., 120" />
+        <button id="btn">Next</button>
+      </div>
+      <div id="log" class="muted" style="margin-top:12px;"></div>
+      <div class="actions">
+        <button id="reset">Start Over</button>
+      </div>
+    </div>
+    <div class="muted" style="margin-top:10px;">
+      Tip: Press <b>Enter</b> to submit each answer.
+    </div>
+  </div>
+
+  <script>
+    // State
+    let step = 0;
+    const data = { present: null, total: null, remaining: null };
+
+    // Elements
+    const qEl = document.getElementById('q');
+    const ansEl = document.getElementById('ans');
+    const btnEl = document.getElementById('btn');
+    const logEl = document.getElementById('log');
+    const resetEl = document.getElementById('reset');
+
+    function ask(question, placeholder='') {
+      qEl.textContent = question;
+      ansEl.value = '';
+      ansEl.placeholder = placeholder;
+      ansEl.focus();
+    }
+
+    function log(line, cls='') {
+      const span = document.createElement('div');
+      if (cls) span.className = cls;
+      span.innerHTML = line;
+      logEl.appendChild(span);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function percent(present, total) {
+      if (total <= 0) return 0;
+      return Math.floor((present * 100) / total);
+    }
+
+    function handleNext() {
+      const v = parseInt(ansEl.value, 10);
+      if (isNaN(v) || v < 0) {
+        alert('Please enter a valid non-negative number.');
+        ansEl.focus();
+        return;
+      }
+
+      if (step === 0) {
+        data.present = v;
+        log(`> Present days: ${v}`);
+        step = 1;
+        // Ask total classes; default example 180
+        ask('Enter total classes in this semester:', 'e.g., 180');
+        return;
+      }
+
+      if (step === 1) {
+        if (v === 0) {
+          alert('Total classes cannot be 0.');
+          return;
+        }
+        data.total = v;
+        log(`> Total classes: ${v}`);
+
+        const att = percent(data.present, data.total);
+        log(`→ Attendance is ${att}% (${data.present}/${data.total})`, att >= 75 ? 'ok' : 'warn');
+
+        if (att < 75) {
+          step = 2;
+          ask('How many days remain in this semester?', 'e.g., 40');
+        } else {
+          log('Great! Your attendance is already 75% or above.', 'ok');
+          finish();
+        }
+        return;
+      }
+
+      if (step === 2) {
+        data.remaining = v;
+        log(`> Remaining days: ${v}`);
+
+        const requiredPresent = Math.ceil(0.75 * data.total); // ceil for 75%
+        const needMore = Math.max(0, requiredPresent - data.present);
+
+        if (needMore <= data.remaining) {
+          log(`You need to attend at least ${needMore} more day(s) to reach 75%.`, 'ok');
+        } else {
+          const maxPossible = percent(data.present + data.remaining, data.total);
+          log(`Sorry, even if you attend all remaining ${data.remaining} day(s), you cannot reach 75%.`, 'err');
+          log(`Highest possible would be ${maxPossible}%.`, 'warn');
+        }
+        finish();
+        return;
+      }
+    }
+
+    function finish() {
+      ansEl.disabled = true;
+      btnEl.disabled = true;
+      qEl.textContent = 'Done.';
+    }
+
+    function reset() {
+      step = 0;
+      data.present = data.total = data.remaining = null;
+      ansEl.disabled = btnEl.disabled = false;
+      logEl.innerHTML = '';
+      ask('Enter present days (classes attended so far):', 'e.g., 120');
+    }
+
+    // Events
+    btnEl.addEventListener('click', handleNext);
+    resetEl.addEventListener('click', reset);
+    ansEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleNext();
+    });
+
+    // First question
+    ask('Enter present days (classes attended so far):', 'e.g., 120');
+  </script>
+</body>
+</html>
